@@ -16098,13 +16098,24 @@
         }
       }
     },
-    "lc.flek.certImport.chooseProfile" : {
+    "lc.flek.certImport.embeddedProfile" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose .mobileprovision file"
+            "value" : "Using this app’s embedded profile"
+          }
+        }
+      }
+    },
+    "lc.flek.certImport.embeddedProfileUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Embedded profile unavailable"
           }
         }
       }
@@ -16258,7 +16269,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This file isn’t a valid provisioning profile. Please select a valid profile."
+            "value" : "The provisioning profile embedded in this app couldn’t be read. Please reinstall a correctly signed copy of the app."
           }
         }
       }

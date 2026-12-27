@@ -4,10 +4,10 @@
 //
 //  The "Import Certificate" page General leads to while no certificate is
 //  imported.
-//  It takes a .p12 with its password and the .mobileprovision issued with it,
-//  checks them against each other and against the FlekDeck they are meant for,
-//  and stores the certificate the way every other import does. The profile is
-//  only read for those checks: FlekDeck signs with the certificate alone.
+//  It takes a .p12 with its password, checks it against FlekDeck's embedded
+//  .mobileprovision profile, and stores the certificate the way every other
+//  import does. The profile is only read for those checks: FlekDeck signs with
+//  the certificate alone.
 //
 
 import SwiftUI
@@ -40,16 +40,14 @@ struct FlekCertificateImportView: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    @State private var profileFile: PickedFile?
     @State private var certificateFile: PickedFile?
     @State private var password = ""
-    @State private var profilePickerShown = false
     @State private var certificatePickerShown = false
     @State private var shownProblem: ImportProblem?
 
     /// The password is not required: a .p12 can be exported without one.
     private var canImport: Bool {
-        profileFile != nil && certificateFile != nil
+        certificateFile != nil
     }
 
     var body: some View {
@@ -67,11 +65,6 @@ struct FlekCertificateImportView: View {
         .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .principal) { Text("lc.settings.importCertificate".loc).font(.headline) } }
-        .betterFileImporter(isPresented: $profilePickerShown, types: [.mobileProvision], callback: { urls in
-            if let file = read(urls.first) { profileFile = file }
-        }, onDismiss: {
-            profilePickerShown = false
-        })
         .betterFileImporter(isPresented: $certificatePickerShown, types: [.p12], callback: { urls in
             if let file = read(urls.first) { certificateFile = file }
         }, onDismiss: {
@@ -103,11 +96,17 @@ struct FlekCertificateImportView: View {
 
     private var filesCard: some View {
         VStack(spacing: 0) {
-            fileRow(systemImage: "doc.badge.gearshape.fill",
-                    prompt: "lc.flek.certImport.chooseProfile".loc,
-                    file: profileFile,
-                    pick: { profilePickerShown = true },
-                    clear: { profileFile = nil })
+            HStack(spacing: 12) {
+                rowTile("doc.badge.gearshape.fill")
+                Text((LCProvisioningProfile.embedded == nil
+                    ? "lc.flek.certImport.embeddedProfileUnavailable"
+                    : "lc.flek.certImport.embeddedProfile").loc)
+                    .foregroundStyle(LCProvisioningProfile.embedded == nil ? Color.orange : Color.secondary)
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 17))
+            .padding(.vertical, 10)
+            .padding(.horizontal, 14)
             rowDivider
             fileRow(systemImage: "key.fill",
                     prompt: "lc.flek.certImport.chooseP12".loc,
@@ -211,8 +210,12 @@ struct FlekCertificateImportView: View {
     }
 
     private func importCertificate() {
-        guard let profileFile, let certificateFile else { return }
-        if let problem = problem(profile: profileFile.data, certificate: certificateFile.data) {
+        guard let certificateFile else { return }
+        guard let profile = LCProvisioningProfile.embedded else {
+            shownProblem = .profileInvalid
+            return
+        }
+        if let problem = problem(profile: profile, certificate: certificateFile.data) {
             shownProblem = problem
             return
         }
@@ -230,10 +233,7 @@ struct FlekCertificateImportView: View {
     /// What is wrong with the pair, or nil when it can be imported. The first
     /// problem found is the one shown, in this order. A mismatch caught here
     /// would otherwise only show up later, as apps that will not launch.
-    private func problem(profile profileData: Data, certificate: Data) -> ImportProblem? {
-        guard let profile = LCProvisioningProfile(data: profileData) else {
-            return .profileInvalid
-        }
+    private func problem(profile: LCProvisioningProfile, certificate: Data) -> ImportProblem? {
         // Opened by ZSign, as JIT-less signing will open it, so a certificate
         // that passes here is one FlekDeck can actually use. It fails the same
         // way for a wrong password and for a file that is no .p12 at all.
